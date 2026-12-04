@@ -195,6 +195,8 @@ def execute_sql_query(state: AgentState) -> AgentState:
 	except Exception as e:
 		# Capture any SQL execution errors.
 		state["sql_error"] = str(e)
+		state["retry_count"] -= 1
+		print(f"SQL Execution Error: {state['sql_error']}")
 	finally:
 		# Close the database connection.
 		conn.close()
@@ -227,6 +229,7 @@ def generate_insights(state: AgentState) -> AgentState:
 			HumanMessage(content="Please provide insights based on the above SQL query results.")
 		]
 	)
+	print(response.content)
 	
 	# Update state with generated insights.
 	state["final_answer"] = response.content.strip()
@@ -253,6 +256,10 @@ def route_after_execution(state: AgentState) -> str:
 	"""
 	Routes the workflow based on the presence of SQL execution errors.
 	"""
+	if state["retry_count"] <= 0:
+		state["query_result"] = ""
+		return "generate_insights"  # If retry count is exhausted, proceed to generate insights.
+
 	if state["sql_error"]:
 		return "generate_sql_query"  # If there's an error, go back to generating SQL query.
 	else:
