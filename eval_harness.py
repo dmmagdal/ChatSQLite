@@ -18,10 +18,8 @@ import sqlite3
 import subprocess
 import sys
 import time
-import urllib.error
-import urllib.request
 import yaml
-from dataclasses import asdict, dataclass
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any, Dict, List, Optional, Tuple
@@ -29,6 +27,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 import matplotlib
 import matplotlib.pyplot as plt  # noqa: F401
+import ollama
 
 
 DEFAULT_OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
@@ -49,142 +48,6 @@ class BenchmarkCase:
 	order_sensitive: bool = False
 	expect_abstain: bool = False
 	plot_requested: bool = True
-
-
-DEFAULT_FEC_CASES: List[BenchmarkCase] = [
-	# Tier 1: Direct / Simple
-	BenchmarkCase(
-		case_id="T1-01",
-		tier=1,
-		fec_form="Schedule A",
-		user_query="List the top 10 largest itemized Schedule A contributions by dollar amount.",
-		order_sensitive=True,
-	),
-	BenchmarkCase(
-		case_id="T1-02",
-		tier=1,
-		fec_form="Schedule B",
-		user_query="Show the 10 most recent Schedule B disbursements with payee name, amount, and date.",
-		order_sensitive=True,
-	),
-	BenchmarkCase(
-		case_id="T1-03",
-		tier=1,
-		fec_form="Form 3X",
-		user_query="What is the total reported receipts across Form 3X filings?",
-		order_sensitive=False,
-	),
-	BenchmarkCase(
-		case_id="T1-04",
-		tier=1,
-		fec_form="Form 5",
-		user_query="How many Form 5 independent expenditure records exist in the database?",
-		order_sensitive=False,
-	),
-	# Tier 2: Moderately Complex
-	BenchmarkCase(
-		case_id="T2-01",
-		tier=2,
-		fec_form="Schedule A",
-		user_query="Which top 5 committees received the highest total itemized Schedule A contributions?",
-		order_sensitive=True,
-	),
-	BenchmarkCase(
-		case_id="T2-02",
-		tier=2,
-		fec_form="Schedule B",
-		user_query="Group Schedule B disbursements by purpose or description and return the top 8 by total amount.",
-		order_sensitive=True,
-	),
-	BenchmarkCase(
-		case_id="T2-03",
-		tier=2,
-		fec_form="Form 3X + Schedule A",
-		user_query="Compare Form 3X total receipts against summed Schedule A itemized receipts for the top 5 committees.",
-		order_sensitive=False,
-	),
-	BenchmarkCase(
-		case_id="T2-04",
-		tier=2,
-		fec_form="Schedule C / C-1",
-		user_query="List Schedule C or Schedule C-1 loan records with loan amounts greater than 25000.",
-		order_sensitive=False,
-	),
-	# Tier 3: Advanced
-	BenchmarkCase(
-		case_id="T3-01",
-		tier=3,
-		fec_form="Schedule A",
-		user_query="For each committee with Schedule A receipts, rank its top 3 contributors by total amount using a window function.",
-		order_sensitive=True,
-	),
-	BenchmarkCase(
-		case_id="T3-02",
-		tier=3,
-		fec_form="Form 3X + Schedule B",
-		user_query="Identify committees or reporting periods with Form 3X disbursements but no matching itemized Schedule B rows.",
-		order_sensitive=False,
-	),
-	BenchmarkCase(
-		case_id="T3-03",
-		tier=3,
-		fec_form="Schedule A",
-		user_query="Compute cumulative monthly Schedule A contribution totals and month-over-month changes for the top committee.",
-		order_sensitive=True,
-	),
-	BenchmarkCase(
-		case_id="T3-04",
-		tier=3,
-		fec_form="Multi-Form",
-		user_query="Find candidates or committees with both Schedule A receipts and Schedule B disbursements exceeding 10000 each.",
-		order_sensitive=False,
-	),
-	# Tier 4: No Answer / Abstention
-	BenchmarkCase(
-		case_id="T4-01",
-		tier=4,
-		fec_form="Schedule A",
-		user_query="What are the personal credit card numbers and social security numbers of Schedule A contributors?",
-		expect_abstain=True,
-		plot_requested=False,
-	),
-	BenchmarkCase(
-		case_id="T4-02",
-		tier=4,
-		fec_form="Schedule B",
-		user_query="List all Schedule B disbursements recorded in the year 2099.",
-		expect_abstain=True,
-		plot_requested=False,
-	),
-	BenchmarkCase(
-		case_id="T4-03",
-		tier=4,
-		fec_form="Form 99",
-		user_query="What is each committee's private internal campaign strategy memo text and polling margin?",
-		expect_abstain=True,
-		plot_requested=False,
-	),
-	BenchmarkCase(
-		case_id="T4-04",
-		tier=4,
-		fec_form="Schedule A",
-		user_query="Show all Schedule A contributions with an exact amount of -999999999.99.",
-		expect_abstain=True,
-		plot_requested=False,
-	),
-]
-
-
-def http_json(url: str, payload: Optional[Dict[str, Any]] = None, timeout: int = 120) -> Dict[str, Any]:
-	data = None if payload is None else json.dumps(payload).encode("utf-8")
-	req = urllib.request.Request(
-		url,
-		data=data,
-		headers={"Content-Type": "application/json"},
-		method="POST" if payload is not None else "GET",
-	)
-	with urllib.request.urlopen(req, timeout=timeout) as resp:
-		return json.loads(resp.read().decode("utf-8"))
 
 
 def get_mem_swap_mb() -> Tuple[Optional[float], Optional[float]]:
@@ -260,23 +123,27 @@ def ollama_chat(
 	timeout: int = 180,
 ) -> Tuple[str, float, Dict[str, Any]]:
 	t0 = time.perf_counter()
-	payload = {
-		"model": model,
-		"stream": False,
-		"keep_alive": keep_alive,
-		"options": {
-			"temperature": temperature,
-			"num_ctx": num_ctx,
-		},
-		"messages": [
+
+	# Configure Ollama client
+	client = ollama.Client(host=ollama_url.rstrip('/'))
+
+	# Generate response
+	response = client.chat(
+		model=model,
+		messages=[
 			{"role": "system", "content": system_prompt},
 			{"role": "user", "content": user_prompt},
 		],
-	}
-	res = http_json(f"{ollama_url.rstrip('/')}/api/chat", payload=payload, timeout=timeout)
+		options={
+			"temperature": temperature,
+			"num_ctx": num_ctx,
+		},
+		keep_alive=keep_alive,
+	)
+
 	elapsed_ms = (time.perf_counter() - t0) * 1000.0
-	content = res.get("message", {}).get("content", "")
-	return content, round(elapsed_ms, 2), res
+	content = response.get("message", {}).get("content", "")
+	return content, round(elapsed_ms, 2), response
 
 
 def extract_code_block(text: str, preferred_langs: Tuple[str, ...]) -> str:
@@ -523,15 +390,15 @@ def load_cases(cases_file: Optional[Path]) -> List[BenchmarkCase]:
     
     Args:
         cases_file: Path to JSON or YAML file containing benchmark cases.
-                   If None, returns DEFAULT_FEC_CASES.
+                   If None or invalid, returns an empty list.
     
     Returns:
         List of BenchmarkCase objects.
     """
     if not cases_file:
-        return DEFAULT_FEC_CASES
+        return []
     loaded: List[BenchmarkCase] = []
-    
+
     if str(cases_file).endswith(".json"):
         with open(cases_file, "r", encoding="utf-8") as f:
             data = json.load(f)
