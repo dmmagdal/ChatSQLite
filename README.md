@@ -48,3 +48,51 @@ only `127.0.0.1`; restrict network access appropriately.
          - Alternatively, you could also make sure that naming conventions across tables align in the first place. This is the better choice of action because it requires less text in the input LLM context and because it aligns with best practices for database administrators and developers. That being said, the former bullet point above will likely be a common circumstance for developers.
  - Open Web UI
      - In order to install and run Open Web UI on docker, please follow the instructions [here](https://github.com/open-webui/open-webui#quick-start-with-docker-) from the Open WebUI [GitHub repo](https://github.com/open-webui/open-webui).
+---
+
+## Evaluation Harness
+
+The `eval_harness.py` script provides automated evaluation of ChatSQLite across different hardware classes, shared-memory model configurations, and FEC multi-form query tiers.
+
+### Usage
+
+```sh
+python eval_harness.py --db path/to/fec.sqlite --hardware-class class2_16gb \
+    --sql-model qwen2.5-coder:7b --plot-model qwen2.5-coder:7b --chat-model qwen3:8b
+```
+
+### Benchmark Cases
+
+The evaluation harness supports loading benchmark cases from JSON or YAML files. By default, it uses the built-in `DEFAULT_FEC_CASES`.
+
+To use a custom benchmark cases file:
+
+```sh
+python eval_harness.py --db path/to/fec.sqlite --hardware-class class2_16gb \
+    --sql-model qwen2.5-coder:7b --plot-model qwen2.5-coder:7b --chat-model qwen3:8b \
+    --cases benchmark_cases.json
+```
+
+The benchmark cases file should contain an array of objects with the following fields:
+
+- `case_id`: Unique identifier for the test case
+- `tier`: Difficulty level (1-4)
+- `fec_form`: FEC form type
+- `user_query`: The user's query
+- `expected_sql`: Expected SQL query
+- `order_sensitive` (optional): Whether result order matters
+- `expect_abstain` (optional): Whether abstention is expected
+- `plot_requested` (optional): Whether a plot is requested
+
+Both `benchmark_cases.json` and `benchmark_cases.yaml` are provided in this repository with the same test cases.
+
+### Output
+
+The evaluation harness generates two output files:
+
+1. **Detailed log (JSONL)**: Contains detailed results for each test case
+2. **Summary CSV**: Contains aggregated statistics by tier
+
+Both files are saved in the `eval_results` directory.
+
+---

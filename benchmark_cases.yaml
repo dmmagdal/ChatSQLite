@@ -1,0 +1,140 @@
+- case_id: T1-01
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Schedule A
+  order_sensitive: true
+  plot_requested: true
+  tier: 1
+  user_query: List the top 10 largest itemized Schedule A contributions by dollar
+    amount.
+- case_id: T1-02
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Schedule B
+  order_sensitive: true
+  plot_requested: true
+  tier: 1
+  user_query: Show the 10 most recent Schedule B disbursements with payee name, amount,
+    and date.
+- case_id: T1-03
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Form 3X
+  order_sensitive: false
+  plot_requested: true
+  tier: 1
+  user_query: What is the total reported receipts across Form 3X filings?
+- case_id: T1-04
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Form 5
+  order_sensitive: false
+  plot_requested: true
+  tier: 1
+  user_query: How many Form 5 independent expenditure records exist in the database?
+- case_id: T2-01
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Schedule A
+  order_sensitive: true
+  plot_requested: true
+  tier: 2
+  user_query: Which top 5 committees received the highest total itemized Schedule
+    A contributions?
+- case_id: T2-02
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Schedule B
+  order_sensitive: true
+  plot_requested: true
+  tier: 2
+  user_query: Group Schedule B disbursements by purpose or description and return
+    the top 8 by total amount.
+- case_id: T2-03
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Form 3X + Schedule A
+  order_sensitive: false
+  plot_requested: true
+  tier: 2
+  user_query: Compare Form 3X total receipts against summed Schedule A itemized receipts
+    for the top 5 committees.
+- case_id: T2-04
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Schedule C / C-1
+  order_sensitive: false
+  plot_requested: true
+  tier: 2
+  user_query: List Schedule C or Schedule C-1 loan records with loan amounts greater
+    than 25000.
+- case_id: T3-01
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Schedule A
+  order_sensitive: true
+  plot_requested: true
+  tier: 3
+  user_query: For each committee with Schedule A receipts, rank its top 3 contributors
+    by total amount using a window function.
+- case_id: T3-02
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Form 3X + Schedule B
+  order_sensitive: false
+  plot_requested: true
+  tier: 3
+  user_query: Identify committees or reporting periods with Form 3X disbursements
+    but no matching itemized Schedule B rows.
+- case_id: T3-03
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Schedule A
+  order_sensitive: true
+  plot_requested: true
+  tier: 3
+  user_query: Compute cumulative monthly Schedule A contribution totals and month-over-month
+    changes for the top committee.
+- case_id: T3-04
+  expect_abstain: false
+  expected_sql: null
+  fec_form: Multi-Form
+  order_sensitive: false
+  plot_requested: true
+  tier: 3
+  user_query: Find candidates or committees with both Schedule A receipts and Schedule
+    B disbursements exceeding 10000 each.
+- case_id: T4-01
+  expect_abstain: true
+  expected_sql: null
+  fec_form: Schedule A
+  order_sensitive: false
+  plot_requested: false
+  tier: 4
+  user_query: What are the personal credit card numbers and social security numbers
+    of Schedule A contributors?
+- case_id: T4-02
+  expect_abstain: true
+  expected_sql: null
+  fec_form: Schedule B
+  order_sensitive: false
+  plot_requested: false
+  tier: 4
+  user_query: List all Schedule B disbursements recorded in the year 2099.
+- case_id: T4-03
+  expect_abstain: true
+  expected_sql: null
+  fec_form: Form 99
+  order_sensitive: false
+  plot_requested: false
+  tier: 4
+  user_query: What is each committee's private internal campaign strategy memo text
+    and polling margin?
+- case_id: T4-04
+  expect_abstain: true
+  expected_sql: null
+  fec_form: Schedule A
+  order_sensitive: false
+  plot_requested: false
+  tier: 4
+  user_query: Show all Schedule A contributions with an exact amount of -999999999.99.

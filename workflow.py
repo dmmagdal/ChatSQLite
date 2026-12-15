@@ -33,10 +33,13 @@ class AgentState(TypedDict):
 
 # Initialize Ollama model(s).
 OLLAMA_URL = os.environ.get("OLLAMA_URL", "http://localhost:11434")
+chat = ChatOllama(model="qwen3.5:9b", base_url=OLLAMA_URL, temperature=0.0)
 # chat = ChatOllama(model="phi4-mini-reasoning:3.8b", base_url=OLLAMA_URL, temperature=0.0)
-chat = ChatOllama(model="lfm2.5-thinking:1.2b", base_url=OLLAMA_URL, temperature=0.0)
+# chat = ChatOllama(model="lfm2.5-thinking:1.2b", base_url=OLLAMA_URL, temperature=0.0)
 # sql = ChatOllama(model="qwen2.5-coder:1.5b", base_url=OLLAMA_URL)
-sql = ChatOllama(model="qwen2.5-coder:1.5b", base_url=OLLAMA_URL, temperature=0.0)
+# sql = ChatOllama(model="qwen2.5-coder:1.5b", base_url=OLLAMA_URL, temperature=0.0)
+# sql = ChatOllama(model="qwen2.5-coder:3b", base_url=OLLAMA_URL, temperature=0.0)
+sql = ChatOllama(model="qwen2.5-coder:7b", base_url=OLLAMA_URL, temperature=0.0)
 coder = ChatOllama(model="qwen2.5-coder:1.5b", base_url=OLLAMA_URL)
 
 
@@ -195,7 +198,7 @@ def execute_sql_query(state: AgentState) -> AgentState:
 	except Exception as e:
 		# Capture any SQL execution errors.
 		state["sql_error"] = str(e)
-		state["retry_count"] -= 1
+		state["failure_count"] -= 1
 		print(f"SQL Execution Error: {state['sql_error']}")
 	finally:
 		# Close the database connection.
@@ -229,7 +232,7 @@ def generate_insights(state: AgentState) -> AgentState:
 			HumanMessage(content="Please provide insights based on the above SQL query results.")
 		]
 	)
-	print(response.content)
+	# print(response.content)
 	
 	# Update state with generated insights.
 	state["final_answer"] = response.content.strip()
@@ -256,7 +259,7 @@ def route_after_execution(state: AgentState) -> str:
 	"""
 	Routes the workflow based on the presence of SQL execution errors.
 	"""
-	if state["retry_count"] <= 0:
+	if state["failure_count"] <= 0:
 		state["query_result"] = ""
 		return "generate_insights"  # If retry count is exhausted, proceed to generate insights.
 
@@ -307,8 +310,8 @@ app = workflow.compile()
 # Example Usage
 if __name__ == "__main__":
 	# initial_state = {"question": "What were the top 5 highest contributions?"}
-	initial_state = {"user_query": "What were the top 5 highest contributions?"}
-	# initial_state = {"user_query": "What were the top 5 highest contributions? Be sure to list the names and dollar amounts in a ranked list order."}
+	# initial_state = {"user_query": "What were the top 5 highest contributions?"}
+	initial_state = {"user_query": "What were the top 5 highest contributions? Be sure to list the names and dollar amounts in a ranked list order."}
 	# initial_state = {"user_query": "What were the top 5 highest contributions? Be sure to list the dollar amounts in a ranked list order."}
 	# initial_state = {"user_query": "What were the top 5 highest contributions? Be sure to list the names in a ranked list order."}
 	# initial_state = {"user_query": "What were the top 5 highest contributions? Be sure to list the information in a ranked list order."}
